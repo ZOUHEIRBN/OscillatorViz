@@ -36,6 +36,23 @@ class Simulator:
         self.plot_theta()
         self.plot_rho()
         self.plot_deltas()
+        self.plot_theta_fft()
+        self.plot_rho_fft()
+
+    def _fourier(self, values):
+        N = len(values)
+
+        frequencies = np.fft.rfftfreq(N, d=self.dt)
+
+        # Remove the constant component
+        centered = values - np.mean(values)
+
+        amplitudes = 2 * np.abs(np.fft.rfft(centered)) / N
+
+        if N % 2 == 0:
+            amplitudes[-1] /= 2
+
+        return frequencies, amplitudes
 
     def prepare_data(self):
         self.t = np.arange(self.N) * self.dt
@@ -53,13 +70,14 @@ class Simulator:
     def create_layout(self):
         self.fig, self.axes = plt.subplot_mosaic(
             [
-                ['S','S','S','S','H','H','A','A','A','A'],
-                ['S','S','S','S','H','H','A','A','A','A'],
-                ['E','E','E','E','B','B','B','C','C','C'],
-                ['E','E','E','E','D','D','D','F','F','F'],
+                ['S','S','S','H','H','A','A','A','A'],
+                ['S','S','S','H','H','A','A','A','A'],
+                ['S','S','S','B','B','B','C','C','C'],
+                ['E','E','E','D','D','D','F','F','F'],
+                ['E','E','E','I','I','I','J','J','J'], #This new line
             ],
             figsize=self.FIGSIZE, layout='constrained',
-            gridspec_kw={'height_ratios': [1, 1, .75, .75]},
+            gridspec_kw={'height_ratios': [1, 1, .75, .75, 2]},
         )
 
     def plot_system(self):
@@ -180,11 +198,71 @@ class Simulator:
         for j, line in enumerate(self.delta_traces):
             line.set_data(self.t[:i+1], self.deltas[j,:i+1])
         return tuple(self.delta_traces)
+    
+    def plot_theta_fft(self):
+        ax = self.axes['I']
+
+        self.theta_fft_line, = ax.plot(
+            [], [], color=self.COLOR_THETA,
+            lw=self.TRACE_WIDTH
+        )
+
+        ax.set(
+            title='Fourier spectrum of θ',
+            xlabel='Frequency',
+            ylabel='Amplitude (rad)'
+        )
+
+        ax.grid(alpha=self.GRID_ALPHA)
+
+    def update_theta_fft(self, i):
+
+        if i >= 1:
+            f, a = self._fourier(
+                np.unwrap(self.theta[:i+1])
+            )
+
+            self.theta_fft_line.set_data(f, a)
+
+            self.axes['I'].relim()
+            self.axes['I'].autoscale_view()
+
+        return self.theta_fft_line,
+
+    def plot_rho_fft(self):
+        ax = self.axes['J']
+
+        self.rho_fft_line, = ax.plot(
+            [], [], color=self.COLOR_RHO,
+            lw=self.TRACE_WIDTH
+        )
+
+        ax.set(
+            title='Fourier spectrum of ρ',
+            xlabel='Frequency',
+            ylabel='Amplitude (m)'
+        )
+
+        ax.grid(alpha=self.GRID_ALPHA)
+
+    
+    def update_rho_fft(self, i):
+
+        if i >= 1:
+            f, a = self._fourier(self.rho[:i+1])
+
+            self.rho_fft_line.set_data(f, a)
+
+            self.axes['J'].relim()
+            self.axes['J'].autoscale_view()
+
+        return self.rho_fft_line,
 
     def update(self, i):
         return (*self.update_system(i), *self.update_trajectory(i),
                 *self.update_x(i), *self.update_y(i), *self.update_theta(i),
-                *self.update_rho(i), *self.update_deltas(i))
+                *self.update_rho(i), *self.update_deltas(i), 
+                *self.update_theta_fft(i), *self.update_rho_fft(i),)
 
     def run(self):
         self.animation = FuncAnimation(self.fig, self.update, frames=self.N,
