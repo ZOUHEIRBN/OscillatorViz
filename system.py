@@ -1,5 +1,7 @@
 import numpy as np
 
+from oscillator import Oscillator
+
 class System(list):
 
     def __init__(self, oscillators=(), K=0.5, C=0.0):
@@ -8,6 +10,21 @@ class System(list):
 
         self.K = K
         self.C = C
+
+    def export(self):
+        return {
+            "K": self.K,
+            "C": self.C,
+            "oscillators": [o.export() for o in self]
+        }
+
+    @staticmethod
+    def load(data):
+        return System(
+            [Oscillator.load(o) for o in data["oscillators"]],
+            K=data["K"],
+            C=data["C"]
+        )
 
     def theta(self, t):
 

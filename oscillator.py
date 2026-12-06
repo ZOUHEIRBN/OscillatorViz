@@ -12,7 +12,6 @@ class Oscillator:
         self.L = L
         self.c = c
         self.omega = omega
-        self.g = g
 
         # Normalized parameters
         self.Omega = np.sqrt(g / L)
@@ -33,6 +32,19 @@ class Oscillator:
 
         # Visual properties
         self.color = color
+
+    def export(self):
+        return {
+            "m": self.m,
+            "L": self.L,
+            "c": self.c,
+            "omega": self.omega,
+            "color": self.color
+        }
+
+    @staticmethod
+    def load(data):
+        return Oscillator(**data)
 
     def theta(self, t, K, C):
 
