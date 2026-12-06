@@ -1,7 +1,7 @@
 import numpy as np
 
 class Oscillator:
-    def __init__(self, m, L, c, omega, g=9.81, theta0=0.5, omega0=0.0):
+    def __init__(self, m, L, c, omega, g=9.81, theta0=0.5, omega0=0.0, color="blue"):
         if m <= 0 or L <= 0 or c <= 0 or g <= 0:
             raise ValueError('m, L, c and g must be positive.')
         self.m = m
@@ -15,6 +15,8 @@ class Oscillator:
         self.Omega = np.sqrt(g / L)
         self.alpha = c / (m * self.Omega)
         self.beta = omega / self.Omega
+
+        self.color = color
 
         d = (1 - self.beta**2)**2 + (self.alpha*self.beta)**2
         self.A = (1 - self.beta**2) / d
