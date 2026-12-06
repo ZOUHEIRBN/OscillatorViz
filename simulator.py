@@ -17,6 +17,8 @@ class Simulator:
     TRACE_WIDTH = 1.5
     GRID_ALPHA = .25
     FIGSIZE = (18, 9)
+    N_FOURIER_COMPONENTS = 20
+
 
     def __init__(self, system, N=1000, dt=.02):
         if not len(system):
@@ -202,61 +204,68 @@ class Simulator:
     def plot_theta_fft(self):
         ax = self.axes['I']
 
-        self.theta_fft_line, = ax.plot(
-            [], [], color=self.COLOR_THETA,
-            lw=self.TRACE_WIDTH
+        self.theta_fft_bars = ax.bar(
+            np.arange(self.N_FOURIER_COMPONENTS),
+            np.zeros(self.N_FOURIER_COMPONENTS),
+            color=self.COLOR_THETA,
+            width=0.8
         )
 
         ax.set(
             title='Fourier spectrum of θ',
-            xlabel='Frequency',
-            ylabel='Amplitude (rad)'
+            xlabel='Frequency bin (k)',
+            ylabel='Amplitude (rad)',
+            xlim=(-0.5, self.N_FOURIER_COMPONENTS - .5),
+            ylim=(0, 1)
         )
 
         ax.grid(alpha=self.GRID_ALPHA)
 
     def update_theta_fft(self, i):
+        _, amplitudes = self._fourier(
+            np.unwrap(self.theta[:i+1])
+        )
 
-        if i >= 1:
-            f, a = self._fourier(
-                np.unwrap(self.theta[:i+1])
+        for k, bar in enumerate(self.theta_fft_bars):
+
+            bar.set_height(
+                amplitudes[k] if k < len(amplitudes) else 0
             )
 
-            self.theta_fft_line.set_data(f, a)
-
-            self.axes['I'].relim()
-            self.axes['I'].autoscale_view()
-
-        return self.theta_fft_line,
+        return tuple(self.theta_fft_bars)
 
     def plot_rho_fft(self):
         ax = self.axes['J']
 
-        self.rho_fft_line, = ax.plot(
-            [], [], color=self.COLOR_RHO,
-            lw=self.TRACE_WIDTH
+        self.rho_fft_bars = ax.bar(
+            np.arange(self.N_FOURIER_COMPONENTS),
+            np.zeros(self.N_FOURIER_COMPONENTS),
+            color=self.COLOR_RHO,
+            width=0.8
         )
 
         ax.set(
             title='Fourier spectrum of ρ',
-            xlabel='Frequency',
-            ylabel='Amplitude (m)'
+            xlabel='Frequency bin (k)',
+            ylabel='Amplitude (m)',
+            xlim=(-0.5, self.N_FOURIER_COMPONENTS - .5),
+            ylim=(0, 1)
         )
 
         ax.grid(alpha=self.GRID_ALPHA)
 
-    
     def update_rho_fft(self, i):
+        _, amplitudes = self._fourier(
+            self.rho[:i+1]
+        )
 
-        if i >= 1:
-            f, a = self._fourier(self.rho[:i+1])
+        for k, bar in enumerate(self.rho_fft_bars):
 
-            self.rho_fft_line.set_data(f, a)
+            bar.set_height(
+                amplitudes[k] if k < len(amplitudes) else 0
+            )
 
-            self.axes['J'].relim()
-            self.axes['J'].autoscale_view()
-
-        return self.rho_fft_line,
+        return tuple(self.rho_fft_bars)
 
     def update(self, i):
         return (*self.update_system(i), *self.update_trajectory(i),
