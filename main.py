@@ -32,6 +32,7 @@ def simulate(system, N=1000, dt=0.02):
     COLOR_D = 'seagreen'
 
     COLORS_E = [o.color for o in system]
+    COLOR_F = 'saddlebrown'
 
     COLOR_ORIGIN = 'C3'
     COLOR_DOT = 'C0'
@@ -50,6 +51,7 @@ def simulate(system, N=1000, dt=0.02):
     x, y = positions[-1]
 
     theta = np.arctan2(x, -y)
+    rho = np.hypot(x, y)
 
     # Individual oscillator angles
     angles = np.array([
@@ -64,14 +66,15 @@ def simulate(system, N=1000, dt=0.02):
     L = system.L
     limit = 1.2 * L
 
+
     fig, axes = plt.subplot_mosaic(
         [
-            ['S', 'S', 'S', 'A', 'A', 'A'],
-            ['S', 'S', 'S', 'A', 'A', 'A'],
-            ['S', 'S', 'S', 'B', 'C', 'D'],
-            ['S', 'S', 'S', 'E', 'E', 'E']
+            ['S', 'S', 'S', 'S', 'A', 'A', 'A', 'H'],
+            ['S', 'S', 'S', 'S', 'A', 'A', 'A', 'H'],
+            ['S', 'S', 'S', 'S', 'B', 'C', 'D', 'F'],
+            ['S', 'S', 'S', 'S', 'E', 'E', 'E', 'E']
         ],
-        figsize=(16, 9),
+        figsize=(18, 9),
         layout='constrained'
     )
 
@@ -148,9 +151,10 @@ def simulate(system, N=1000, dt=0.02):
     signals = {
         'B': (x, 'X(t)', 'X (m)', COLOR_B),
         'C': (y, 'Y(t)', 'Y (m)', COLOR_C),
-        'D': (theta, 'θ(t)', 'Angle (rad)', COLOR_D)
+        'D': (theta, 'θ(t)', 'Angle (rad)', COLOR_D),
+        'F': (rho, 'ρ(t)', 'Distance (m)', COLOR_F)
     }
-
+    
     traces = {}
     dots = {}
 
@@ -228,6 +232,22 @@ def simulate(system, N=1000, dt=0.02):
 
     else:
         delta_graph.set_ylim(-1, 1)
+
+
+    # ==========================================
+    # PER-OSCILLATOR CONFIGURATION
+    # ==========================================
+
+    heat = axes['H']
+
+    heat.set(
+        title='Endpoint heatmap',
+        xlabel='X (m)',
+        ylabel='Y (m)',
+        xlim=(-limit, limit),
+        ylim=(-limit, limit),
+        aspect='auto'
+    )
 
     # ==========================================
     # ANIMATION
