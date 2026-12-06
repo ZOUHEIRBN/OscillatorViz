@@ -5,7 +5,22 @@ import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 
 
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.animation import FuncAnimation
+
+
 def simulate(system, N=1000, dt=0.02):
+
+    # ==========================================
+    # VALIDATION
+    # ==========================================
+
+    if len(system) == 0:
+        raise ValueError("The system is empty.")
+
+    if not isinstance(N, int) or N < 1 or dt <= 0:
+        raise ValueError("Invalid simulation parameters.")
 
     # ==========================================
     # VISUAL CONFIGURATION
@@ -15,6 +30,8 @@ def simulate(system, N=1000, dt=0.02):
     COLOR_B = 'darkorange'
     COLOR_C = 'royalblue'
     COLOR_D = 'seagreen'
+
+    COLORS_E = [o.color for o in system]
 
     COLOR_ORIGIN = 'C3'
     COLOR_DOT = 'C0'
@@ -27,18 +44,23 @@ def simulate(system, N=1000, dt=0.02):
     # INITIALIZATION
     # ==========================================
 
-    if len(system) == 0:
-        raise ValueError("The system is empty.")
-
-    if N < 1 or dt <= 0:
-        raise ValueError("Invalid simulation parameters.")
-
     t = np.arange(N) * dt
 
-    theta = system.theta(t)
     positions = system.positions(t)
     x, y = positions[-1]
 
+    theta = np.arctan2(x, -y)
+
+    # Individual oscillator angles
+    angles = np.array([
+        o.theta(t, system.K, system.C)
+        for o in system
+    ])
+
+    # Relative angular displacements
+    deltas = np.diff(angles, axis=0)
+    deltas = np.vstack((angles[0], deltas))
+    
     L = system.L
     limit = 1.2 * L
 
@@ -46,9 +68,10 @@ def simulate(system, N=1000, dt=0.02):
         [
             ['S', 'S', 'S', 'A', 'A', 'A'],
             ['S', 'S', 'S', 'A', 'A', 'A'],
-            ['S', 'S', 'S', 'B', 'C', 'D']
+            ['S', 'S', 'S', 'B', 'C', 'D'],
+            ['S', 'S', 'S', 'E', 'E', 'E']
         ],
-        figsize=(16, 8),
+        figsize=(16, 9),
         layout='constrained'
     )
 
@@ -165,12 +188,54 @@ def simulate(system, N=1000, dt=0.02):
         )
 
     # ==========================================
+    # E — RELATIVE ANGULAR DISPLACEMENTS
+    # ==========================================
+
+    delta_graph = axes['E']
+
+    delta_graph.set(
+        title='Relative angular displacements',
+        xlabel='Time',
+        ylabel='δ (rad)'
+    )
+
+    delta_graph.set_xlim(0, max(dt, t[-1]))
+    delta_graph.grid(alpha=0.25)
+
+    delta_traces = []
+
+    if len(deltas) > 0:
+
+        margin = max(0.05, 0.1 * np.ptp(deltas))
+
+        delta_graph.set_ylim(
+            deltas.min() - margin,
+            deltas.max() + margin
+        )
+
+        for j, values in enumerate(deltas):
+
+            line, = delta_graph.plot(
+                [], [],
+                color=COLORS_E[j],
+                lw=TRACE_WIDTH,
+                label=f'δ{j+1}(t)'
+            )
+
+            delta_traces.append(line)
+
+        delta_graph.legend(loc='upper right')
+
+    else:
+        delta_graph.set_ylim(-1, 1)
+
+    # ==========================================
     # ANIMATION
     # ==========================================
 
     def update(i):
 
-        # Update individual oscillators
+        # Individual oscillators
         for j, rod in enumerate(rods):
 
             x1, y1 = positions[j]
@@ -181,7 +246,7 @@ def simulate(system, N=1000, dt=0.02):
                 [y1[i], y2[i]]
             )
 
-        # Update displayed information
+        # System information
         clock.set_text(
             f't = {t[i]:.2f}\n'
             f'X = {x[i]:.3f} m\n'
@@ -189,11 +254,11 @@ def simulate(system, N=1000, dt=0.02):
             f'θ = {theta[i]:.3f} rad'
         )
 
-        # Update Cartesian trajectory
+        # Cartesian trajectory
         path.set_data(x[:i+1], y[:i+1])
         endpoint.set_data([x[i]], [y[i]])
 
-        # Update time series
+        # Time series
         for key, (values, _, _, _) in signals.items():
 
             traces[key].set_data(
@@ -204,13 +269,22 @@ def simulate(system, N=1000, dt=0.02):
                 [t[i]], [values[i]]
             )
 
+        # Relative angular displacements
+        for j, line in enumerate(delta_traces):
+
+            line.set_data(
+                t[:i+1],
+                deltas[j, :i+1]
+            )
+
         return (
             *rods,
             clock,
             path,
             endpoint,
             *traces.values(),
-            *dots.values()
+            *dots.values(),
+            *delta_traces
         )
 
     animation = FuncAnimation(
