@@ -69,8 +69,8 @@ def simulate(system, N=1000, dt=0.02):
 
     fig, axes = plt.subplot_mosaic(
         [
-            ['S', 'S', 'S', 'S', 'A', 'A', 'A', 'H'],
-            ['S', 'S', 'S', 'S', 'A', 'A', 'A', 'H'],
+            ['S', 'S', 'S', 'S', 'H', 'A', 'A', 'A'],
+            ['S', 'S', 'S', 'S', 'H', 'A', 'A', 'A'],
             ['S', 'S', 'S', 'S', 'B', 'C', 'D', 'F'],
             ['S', 'S', 'S', 'S', 'E', 'E', 'E', 'E']
         ],
@@ -235,18 +235,93 @@ def simulate(system, N=1000, dt=0.02):
 
 
     # ==========================================
-    # PER-OSCILLATOR CONFIGURATION
+    # H — SYSTEM CONFIGURATION HEATMAP
     # ==========================================
 
     heat = axes['H']
 
-    heat.set(
-        title='Endpoint heatmap',
-        xlabel='X (m)',
-        ylabel='Y (m)',
-        xlim=(-limit, limit),
-        ylim=(-limit, limit),
-        aspect='auto'
+    param_names = ['m', 'L', 'c', 'ω']
+
+    config = np.array([
+        [o.m, o.L, o.c, o.omega]
+        for o in system
+    ], dtype=float)
+    # shape: (n_oscillators, 4)
+
+    minimum = config.min(axis=0, keepdims=True)
+    maximum = config.max(axis=0, keepdims=True)
+
+    span = maximum - minimum
+
+    normalized = np.divide(
+        config - minimum,
+        span,
+        out=np.full_like(config, 0.5),
+        where=span != 0
+    )
+
+    im = heat.imshow(
+        normalized,
+        cmap='RdBu',
+        vmin=0,
+        vmax=1,
+        aspect='auto',
+        interpolation='nearest'
+    )
+
+    heat.set_xticks(
+        np.arange(-0.5, config.shape[1], 1), minor=True
+    )
+
+    heat.set_yticks(
+        np.arange(-0.5, config.shape[0], 1), minor=True
+    )
+
+    heat.grid(
+        which='minor',
+        color='black',
+        linestyle='-',
+        linewidth=.3
+    )
+
+    heat.tick_params(which='minor', length=0)
+
+    heat.set_title('System config')
+
+    heat.set_xticks(np.arange(len(param_names)))
+    heat.set_xticklabels(param_names)
+
+    heat.set_yticks(np.arange(len(system)))
+    heat.set_yticklabels([f'O{i+1}' for i in range(len(system))])
+
+    # color oscillator labels using oscillator colors
+    for i, label in enumerate(heat.get_yticklabels()):
+        label.set_color(system[i].color)
+        label.set_fontweight('bold')
+
+    # annotate cells    
+    for i in range(config.shape[0]):
+        for j in range(config.shape[1]):
+            value = config[i, j]
+
+            r, g, b, _ = im.cmap(im.norm(normalized[i, j]))
+            luminance = 0.299*r + 0.587*g + 0.114*b
+
+            heat.text(
+                j, i, f'{value:.2f}',
+                ha='center',
+                va='center',
+                color='black' if luminance > 0.5 else 'white',
+                fontsize=8
+            )
+
+    # optional: show shared system constants under the heatmap
+    heat.text(
+        0.5, -0.10,
+        f'K = {system.K:.2f}    C = {system.C:.2f}',
+        transform=heat.transAxes,
+        ha='center', va='top',
+        fontsize=9
     )
 
     # ==========================================
