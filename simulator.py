@@ -63,6 +63,13 @@ class Simulator:
         if N % 2 == 0:
             amplitudes[-1] /= 2
 
+        maximum = amplitudes.max()
+
+        if maximum > 1e-12:
+            amplitudes /= maximum
+        else:
+            amplitudes[:] = 0
+
         return frequencies, amplitudes
 
     @torch.no_grad()
@@ -143,9 +150,15 @@ class Simulator:
         ax.set_title('System config')
         ax.set_xticks(np.arange(4), labels=['m', 'L', 'c', 'ω'])
         ax.set_yticks(np.arange(len(self.system)), labels=[f'O{i+1}' for i in range(len(self.system))])
+        
+        ax.set_yticklabels([
+            f'O{getattr(o, "id", i+1)}'
+            for i, o in enumerate(self.system)
+        ])
         for o, label in zip(self.system, ax.get_yticklabels()):
             label.set_color(o.color)
             label.set_fontweight('bold')
+
         for i, j in np.ndindex(config.shape):
             r, g, b, _ = im.cmap(im.norm(normalized[i,j]))
             lum = .299*r + .587*g + .114*b
@@ -156,6 +169,7 @@ class Simulator:
         ax.grid(which='minor', color='black', linewidth=.5)
         ax.tick_params(which='minor', length=0)
         ax.set_xlabel(f'K = {self._numpy(self.system.K):.2f}    C = {self._numpy(self.system.C):.2f}')
+        
 
     def plot_trajectory(self):
         ax = self.axes['A']
@@ -239,11 +253,11 @@ class Simulator:
         )
 
         ax.set(
-            title='Fourier spectrum of θ',
+            title='Normalized fourier spectrum of θ',
             xlabel='Frequency bin (k)',
             ylabel='Amplitude (rad)',
             xlim=(-0.5, self.N_FOURIER_COMPONENTS - .5),
-            ylim=(0, 1)
+            ylim=(0, 1.05)
         )
 
         ax.grid(alpha=self.GRID_ALPHA)
@@ -272,11 +286,11 @@ class Simulator:
         )
 
         ax.set(
-            title='Fourier spectrum of ρ',
+            title='Normalized Fourier spectrum of ρ',
             xlabel='Frequency bin (k)',
             ylabel='Amplitude (m)',
             xlim=(-0.5, self.N_FOURIER_COMPONENTS - .5),
-            ylim=(0, 1)
+            ylim=(0, 1.05)
         )
 
         ax.grid(alpha=self.GRID_ALPHA)

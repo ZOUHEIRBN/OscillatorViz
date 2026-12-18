@@ -66,6 +66,8 @@ class EmbeddingOscillator(nn.Module):
             in enumerate(zip(m, L, c, omega, phi))
         ]
 
+        for o, oid in zip(oscillators, ids.tolist()):
+            o.id = oid
 
         return System(oscillators, K=self.K, C=self.C)
 
