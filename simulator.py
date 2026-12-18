@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
+import torch
 
 
 class Simulator:
@@ -41,6 +42,14 @@ class Simulator:
         self.plot_theta_fft()
         self.plot_rho_fft()
 
+    @staticmethod
+    def _numpy(value):
+
+        if isinstance(value, torch.Tensor):
+            return value.detach().cpu().numpy()
+
+        return np.asarray(value)
+
     def _fourier(self, values):
         N = len(values)
 
@@ -56,28 +65,43 @@ class Simulator:
 
         return frequencies, amplitudes
 
+    @torch.no_grad()
     def prepare_data(self):
+
         self.t = np.arange(self.N) * self.dt
-        self.positions = self.system.positions(self.t)
+
+        self.positions = [
+            (self._numpy(x), self._numpy(y))
+            for x, y in self.system.positions(self.t)
+        ]
+
         self.x, self.y = self.positions[-1]
+
         self.theta = np.arctan2(self.x, -self.y)
         self.rho = np.hypot(self.x, self.y)
-        self.angles = np.array([
-            o.theta(self.t, self.system.K, self.system.C)
+
+        self.angles = np.stack([
+            self._numpy(o.theta(self.t, self.system.K, self.system.C))
             for o in self.system
         ])
-        self.deltas = np.vstack((self.angles[0], np.diff(self.angles, axis=0)))
-        self.limit = 1.2 * self.system.L
+
+        self.deltas = np.diff(
+            self.angles, axis=0, prepend=0
+        )
+
+        self.limit = 1.2 * self._numpy(self.system.L).item()
 
     def create_layout(self):
-        self.fig, self.axes = plt.subplot_mosaic(
-            [
+        mosaic = [
                 ['S','S','S','H','H','A','A','A','A'],
                 ['S','S','S','H','H','A','A','A','A'],
                 ['S','S','S','B','B','B','C','C','C'],
                 ['E','E','E','D','D','D','F','F','F'],
-                ['E','E','E','I','I','I','J','J','J'], #This new line
-            ],
+                ['E','E','E','I','I','I','J','J','J'], 
+            ]
+    
+        self.fig, self.axes = plt.subplot_mosaic(
+            mosaic,
             figsize=self.FIGSIZE, layout='constrained',
             gridspec_kw={'height_ratios': [1, 1, .75, .75, 2]},
         )
@@ -91,7 +115,7 @@ class Simulator:
         self.rods = []
         for o in self.system:
             rod, = ax.plot([], [], color=o.color, lw=self.ROD_WIDTH,
-                           marker='o', markersize=self.MASS_SIZE * np.sqrt(o.m),
+                           marker='o', markersize=self.MASS_SIZE * np.sqrt(self._numpy(o.m).item()),
                            markevery=[1])
             self.rods.append(rod)
         self.clock = ax.text(.03, .95, '', transform=ax.transAxes, va='top')
@@ -107,7 +131,10 @@ class Simulator:
 
     def plot_config(self):
         ax = self.axes['H']
-        config = np.array([[o.m, o.L, o.c, o.omega] for o in self.system], dtype=float)
+        config = np.array([
+            [self._numpy(v).item() for v in (o.m, o.L, o.c, o.omega)]
+            for o in self.system
+        ], dtype=float)
         lo = config.min(axis=0, keepdims=True)
         span = config.max(axis=0, keepdims=True) - lo
         normalized = np.divide(config-lo, span, out=np.full_like(config, .5), where=span!=0)
@@ -128,7 +155,7 @@ class Simulator:
         ax.set_yticks(np.arange(-.5, len(self.system), 1), minor=True)
         ax.grid(which='minor', color='black', linewidth=.5)
         ax.tick_params(which='minor', length=0)
-        ax.set_xlabel(f'K = {self.system.K:.2f}    C = {self.system.C:.2f}')
+        ax.set_xlabel(f'K = {self._numpy(self.system.K):.2f}    C = {self._numpy(self.system.C):.2f}')
 
     def plot_trajectory(self):
         ax = self.axes['A']
@@ -275,6 +302,6 @@ class Simulator:
 
     def run(self):
         self.animation = FuncAnimation(self.fig, self.update, frames=self.N,
-                                       interval=self.dt*1000, repeat=False, blit=True)
+                                       interval=self.dt*self.N, repeat=False, blit=True)
         plt.show()
         return self.animation
