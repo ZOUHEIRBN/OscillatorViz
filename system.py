@@ -1,47 +1,82 @@
 import numpy as np
-
 from oscillator import Oscillator
 
-class System(list):
+
+class System:
+
+    xp = np
+    oscillator_class = Oscillator
 
     def __init__(self, oscillators=(), K=0.5, C=0.0):
 
-        super().__init__(oscillators)
+        self.oscillators = self._make_oscillators(oscillators)
 
-        self.K = K
-        self.C = C
+        self._set_parameter("K", K)
+        self._set_parameter("C", C)
 
-    def export(self):
-        return {
-            "K": self.K,
-            "C": self.C,
-            "oscillators": [o.export() for o in self]
-        }
+    # ==========================================
+    # INITIALIZATION
+    # ==========================================
 
-    @staticmethod
-    def load(data):
-        return System(
-            [Oscillator.load(o) for o in data["oscillators"]],
-            K=data["K"],
-            C=data["C"]
-        )
+    def _make_oscillators(self, oscillators):
+        return list(oscillators)
 
-    def theta(self, t):
+    def _set_parameter(self, name, value):
+        setattr(self, name, float(value))
 
-        x, y = self.position(t)
+    def _time(self, t):
+        return np.asarray(t, dtype=float)
 
-        return np.arctan2(x, -y)
+    # ==========================================
+    # COLLECTION BEHAVIOR
+    # ==========================================
+
+    def __len__(self):
+        return len(self.oscillators)
+
+    def __getitem__(self, index):
+        return self.oscillators[index]
+
+    def __iter__(self):
+        return iter(self.oscillators)
+
+    def append(self, oscillator):
+        self.oscillators.append(oscillator)
+
+    # ==========================================
+    # SYSTEM BEHAVIOR
+    # ==========================================
+
+    def angles(self, t):
+
+        t = self._time(t)
+
+        return self.xp.stack([
+            o.theta(t, self.K, self.C)
+            for o in self
+        ])
+
+    def deltas(self, t):
+
+        angles = self.angles(t)
+
+        return self.xp.concatenate([
+            angles[:1],
+            self.xp.diff(angles, axis=0)
+        ], axis=0)
 
     def positions(self, t):
 
-        x = np.zeros_like(t, dtype=float)
-        y = np.zeros_like(t, dtype=float)
+        t = self._time(t)
+
+        x = self.xp.zeros_like(t)
+        y = self.xp.zeros_like(t)
 
         points = [(x, y)]
 
-        for oscillator in self:
+        for o in self:
 
-            dx, dy = oscillator.position(t, self.K, self.C)
+            dx, dy = o.position(t, self.K, self.C)
 
             x = x + dx
             y = y + dy
@@ -51,10 +86,47 @@ class System(list):
         return points
 
     def position(self, t):
-
         return self.positions(t)[-1]
+
+    def theta(self, t):
+
+        x, y = self.position(t)
+
+        return self.xp.arctan2(x, -y)
+
+    def rho(self, t):
+
+        x, y = self.position(t)
+
+        return self.xp.hypot(x, y)
 
     @property
     def L(self):
-
         return sum(o.L for o in self)
+
+    def forward(self, t):
+        return self.position(t)
+
+    # ==========================================
+    # SERIALIZATION
+    # ==========================================
+
+    def export(self):
+
+        return {
+            "K": Oscillator._scalar(self.K),
+            "C": Oscillator._scalar(self.C),
+            "oscillators": [o.export() for o in self]
+        }
+
+    @classmethod
+    def load(cls, data):
+
+        return cls(
+            [
+                cls.oscillator_class.load(o)
+                for o in data["oscillators"]
+            ],
+            K=data["K"],
+            C=data["C"]
+        )
