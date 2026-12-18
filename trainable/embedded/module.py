@@ -1,0 +1,67 @@
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from oscillator import Oscillator
+from system import System
+
+
+class OscillatorEmbedding(nn.Module):
+
+    def __init__(self, vocab_size=8000):
+
+        super().__init__()
+
+        self.vocab_size = vocab_size
+
+        # Trainable embedding tables
+        self.m = nn.Embedding(vocab_size, 1, dtype=torch.float64)
+        self.L = nn.Embedding(vocab_size, 1, dtype=torch.float64)
+        self.c = nn.Embedding(vocab_size, 1, dtype=torch.float64)
+        self.omega = nn.Embedding(vocab_size, 1, dtype=torch.float64)
+
+        # Frozen phases
+        self.register_buffer(
+            "phi",
+            torch.zeros(vocab_size, 1, dtype=torch.float64)
+        )
+
+        # Shared system parameters
+        self.K = nn.Parameter(torch.tensor(.1, dtype=torch.float64))
+        self.C = nn.Parameter(torch.tensor(.1, dtype=torch.float64))
+
+        self.initialize()
+
+    def initialize(self):
+
+        nn.init.uniform_(self.m.weight, 0, 1)
+        nn.init.uniform_(self.L.weight, 0, 1)
+        nn.init.uniform_(self.c.weight, -2, 1)
+        nn.init.uniform_(self.omega.weight, -3, 3)
+
+    def get_system(self, ids):
+        ids = torch.as_tensor(
+            ids, dtype=torch.long,
+            device=self.K.device
+        )
+
+        m = F.softplus(self.m(ids)).squeeze(-1)
+        L = F.softplus(self.L(ids)).squeeze(-1)
+        c = F.softplus(self.c(ids)).squeeze(-1)
+
+        omega = self.omega(ids).squeeze(-1)
+        phi = self.phi[ids].squeeze(-1)
+
+        oscillators = [
+            Oscillator(mi, Li, ci, wi, phi=pi)
+            for mi, Li, ci, wi, pi
+            in zip(m, L, c, omega, phi)
+        ]
+
+        return System(oscillators, K=self.K, C=self.C)
+
+    def forward(self, ids, t):
+
+        system = self.get_system(ids)
+
+        return system.theta(t)

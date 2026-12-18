@@ -1,4 +1,5 @@
 import numpy as np
+import torch
 
 class Oscillator:
 
@@ -6,10 +7,31 @@ class Oscillator:
     EPSILON = 1e-8
 
     def __init__(self, m, L, c, omega, g=9.81,
-                 color="blue", phi=0.0):
+                color="blue", phi=0.0):
 
         if min(m, L, c, g) <= 0:
             raise ValueError("m, L, c and g must be positive.")
+
+        values = (m, L, c, omega, phi)
+
+        # Automatically detect tensor-backed parameters
+        reference = next(
+            (v for v in values if torch.is_tensor(v)),
+            None
+        )
+
+        if reference is not None and self.xp is np:
+
+            self.xp = torch
+
+            m, L, c, omega, phi = [
+                torch.as_tensor(
+                    v,
+                    dtype=reference.dtype,
+                    device=reference.device
+                )
+                for v in values
+            ]
 
         self._set_parameter("m", m)
         self._set_parameter("L", L)
@@ -26,12 +48,24 @@ class Oscillator:
     # ==========================================
 
     def _set_parameter(self, name, value):
-        setattr(self, name, float(value))
+
+        setattr(
+            self, name,
+            value if torch.is_tensor(value) else float(value)
+        )
+
 
     def _set_fixed(self, name, value):
-        setattr(self, name, float(value))
+        self._set_parameter(name, value)
+
 
     def _time(self, t):
+
+        if self.xp is torch:
+            return torch.as_tensor(
+                t, dtype=self.m.dtype, device=self.m.device
+            )
+
         return np.asarray(t, dtype=float)
 
     # ==========================================

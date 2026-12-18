@@ -1,4 +1,5 @@
 import numpy as np
+import torch
 from oscillator import Oscillator
 
 
@@ -11,21 +12,51 @@ class System:
 
         self.oscillators = self._make_oscillators(oscillators)
 
+        values = [K, C] + [o.m for o in self.oscillators]
+
+        reference = next(
+            (v for v in values if torch.is_tensor(v)),
+            None
+        )
+
+        if reference is not None and self.xp is np:
+
+            self.xp = torch
+
+            K = torch.as_tensor(
+                K, dtype=reference.dtype, device=reference.device
+            )
+
+            C = torch.as_tensor(
+                C, dtype=reference.dtype, device=reference.device
+            )
+
         self._set_parameter("K", K)
         self._set_parameter("C", C)
 
     # ==========================================
     # INITIALIZATION
     # ==========================================
-
-    def _make_oscillators(self, oscillators):
-        return list(oscillators)
-
+    
     def _set_parameter(self, name, value):
-        setattr(self, name, float(value))
+
+        setattr(
+            self, name,
+            value if torch.is_tensor(value) else float(value)
+        )
+
 
     def _time(self, t):
+
+        if self.xp is torch:
+            return torch.as_tensor(
+                t, dtype=self.K.dtype, device=self.K.device
+            )
+
         return np.asarray(t, dtype=float)
+    
+    def _make_oscillators(self, oscillators):
+        return list(oscillators)
 
     # ==========================================
     # COLLECTION BEHAVIOR
