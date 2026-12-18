@@ -6,7 +6,7 @@ from oscillator import Oscillator
 from system import System
 
 
-class OscillatorEmbedding(nn.Module):
+class EmbeddingOscillator(nn.Module):
 
     def __init__(self, vocab_size=8000):
 

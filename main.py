@@ -1,6 +1,6 @@
 import torch
 
-from trainable.embedded.module import OscillatorEmbedding
+from trainable.embedded import EmbeddingOscillator
 from simulator import Simulator
 
 if __name__ == '__main__':
@@ -8,7 +8,7 @@ if __name__ == '__main__':
     N = 1000
     dt = .02
 
-    model = OscillatorEmbedding(vocab_size=8000)
+    model = EmbeddingOscillator(vocab_size=8000)
 
     ids = torch.tensor([12, 45, 78, 12])
 
