@@ -165,47 +165,53 @@ class System:
 
 
 class RelativeSystem(System):
+
     oscillator_class = RelativeOscillator
 
-    def _make_oscillators(self, oscillators):
-        result = []
-        for oscillator in oscillators:
-            # Copy each occurrence so a reused token/object can have a different
-            # predecessor while its tensor parameters still share storage.
-            result.append(self._linked(oscillator, result[-1] if result else None))
-        return result
-
-    @staticmethod
-    def _linked(oscillator, previous):
-        if not isinstance(oscillator, RelativeOscillator):
-            oscillator = RelativeOscillator(
-                oscillator.m, oscillator.L, oscillator.c, oscillator.omega,
-                g=oscillator.g, color=oscillator.color, phi=oscillator.phi,
-            )
-        else:
-            oscillator = copy(oscillator)
-        oscillator.previous = previous
-        return oscillator
-
-    def append(self, oscillator):
-        self.oscillators.append(self._linked(
-            oscillator, self.oscillators[-1] if self.oscillators else None))
+    # ==========================================
+    # RELATIVE ORIENTATIONS
+    # ==========================================
 
     def deltas(self, t):
+
         t = self._time(t)
-        return self.xp.stack([o.delta(t, self.K, self.C) for o in self])
+
+        return self.xp.stack([
+            o.delta(t, self.K, self.C)
+            for o in self
+        ])
+
+    # ==========================================
+    # ABSOLUTE ORIENTATIONS
+    # ==========================================
 
     def angles(self, t):
-        return self.xp.cumsum(self.deltas(t), 0)
+
+        return self.xp.cumsum(
+            self.deltas(t), 0
+        )
+
+    # ==========================================
+    # SYSTEM GEOMETRY
+    # ==========================================
 
     def positions(self, t):
+
         t = self._time(t)
-        x, y = self.xp.zeros_like(t), self.xp.zeros_like(t)
+
+        x = self.xp.zeros_like(t)
+        y = self.xp.zeros_like(t)
+
         points = [(x, y)]
+
         if not len(self):
             return points
-        for oscillator, angle in zip(self, self.angles(t)):
-            x = x + oscillator.L * self.xp.sin(angle)
-            y = y - oscillator.L * self.xp.cos(angle)
+
+        for o, angle in zip(self, self.angles(t)):
+
+            x = x + o.L * self.xp.sin(angle)
+            y = y - o.L * self.xp.cos(angle)
+
             points.append((x, y))
+
         return points

@@ -87,13 +87,12 @@ class Simulator:
         self.theta = np.arctan2(self.x, -self.y)
         self.rho = np.hypot(self.x, self.y)
 
-        self.angles = np.stack([
-            self._numpy(o.theta(self.t, self.system.K, self.system.C))
-            for o in self.system
-        ])
+        self.angles = self._numpy(
+            self.system.angles(self.t)
+        )
 
-        self.deltas = np.diff(
-            self.angles, axis=0, prepend=0
+        self.deltas = self._numpy(
+            self.system.deltas(self.t)
         )
 
         self.limit = 1.2 * self._numpy(self.system.L).item()

@@ -30,5 +30,18 @@ if __name__ == '__main__':
     # Retrieve the system for visualization
     system = model.get_system(ids, palette="tab10")
 
+
+    deltas = system.deltas(t)
+    angles = system.angles(t)
+
+    torch.testing.assert_close(deltas[0], deltas[3])
+
+    torch.testing.assert_close(
+        angles,
+        torch.cumsum(deltas, dim=0)
+    )
+
+    print("Relative oscillator tests passed!")
+
     simulator = Simulator(system, N=N, dt=dt)
     simulator.run()
