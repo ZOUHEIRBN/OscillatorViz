@@ -2,67 +2,137 @@ import numpy as np
 
 class Oscillator:
 
-    def __init__(self, m, L, c, omega, g=9.81, color="blue"):
+    xp = np
+    EPSILON = 1e-8
 
-        if m <= 0 or L <= 0 or c <= 0 or g <= 0:
+    def __init__(self, m, L, c, omega, g=9.81,
+                 color="blue", phi=0.0):
+
+        if min(m, L, c, g) <= 0:
             raise ValueError("m, L, c and g must be positive.")
 
-        # Physical properties
-        self.m = m
-        self.L = L
-        self.c = c
-        self.omega = omega
+        self._set_parameter("m", m)
+        self._set_parameter("L", L)
+        self._set_parameter("c", c)
+        self._set_parameter("omega", omega)
 
-        # Normalized parameters
-        self.Omega = np.sqrt(g / L)
-        self.alpha = c / (m * self.Omega)
-        self.beta = omega / self.Omega
+        self._set_fixed("phi", phi)
 
-        # Particular solution coefficients
-        d = (1 - self.beta**2)**2 + (self.alpha*self.beta)**2
-
-        self.A = (1 - self.beta**2) / d
-        self.B = self.alpha*self.beta / d
-
-        # Characteristic roots
-        root = np.sqrt(complex(self.alpha**2 - 4))
-
-        self.r1 = (-self.alpha + root) / 2
-        self.r2 = (-self.alpha - root) / 2
-
-        # Visual properties
+        self.g = g
         self.color = color
 
-    def export(self):
-        return {
-            "m": self.m,
-            "L": self.L,
-            "c": self.c,
-            "omega": self.omega,
-            "color": self.color
-        }
+    # ==========================================
+    # PARAMETER INITIALIZATION
+    # ==========================================
 
-    @staticmethod
-    def load(data):
-        return Oscillator(**data)
+    def _set_parameter(self, name, value):
+        setattr(self, name, float(value))
+
+    def _set_fixed(self, name, value):
+        setattr(self, name, float(value))
+
+    def _time(self, t):
+        return np.asarray(t, dtype=float)
+
+    # ==========================================
+    # DERIVED PARAMETERS
+    # ==========================================
+
+    @property
+    def Omega(self):
+        return self.xp.sqrt(self.g / self.L)
+
+    @property
+    def alpha(self):
+        return self.c / (self.m * self.Omega)
+
+    @property
+    def beta(self):
+        return self.omega / self.Omega
+
+    @property
+    def D(self):
+        return (1 - self.beta**2)**2 + \
+               (self.alpha * self.beta)**2
+
+    @property
+    def A(self):
+        return (1 - self.beta**2) / self.D
+
+    @property
+    def B(self):
+        return self.alpha * self.beta / self.D
+
+    @property
+    def discriminant(self):
+        return self.alpha**2 - 4 + 1j * self.EPSILON
+
+    @property
+    def r(self):
+        return (-self.alpha +
+                self.xp.sqrt(self.discriminant)) / 2
+
+    @property
+    def q(self):
+        return (-self.alpha -
+                self.xp.sqrt(self.discriminant)) / 2
+
+    # ==========================================
+    # BEHAVIOR
+    # ==========================================
 
     def theta(self, t, K, C):
 
-        t = np.asarray(t, dtype=float)
+        t = self._time(t)
 
         if self.alpha == 2:
-            transient = (K + C*t)*np.exp(-t)
+            transient = (K + C*t) * \
+                        self.xp.exp(-self.alpha*t/2)
         else:
-            transient = K*np.exp(self.r1*t) + C*np.exp(self.r2*t)
+            transient = K*self.xp.exp(self.r*t) + \
+                        C*self.xp.exp(self.q*t)
+
+        phase = self.beta*t + self.phi
 
         return (
-            np.real(transient)
-            + self.A*np.cos(self.beta*t)
-            + self.B*np.sin(self.beta*t)
+            self.xp.real(transient)
+            + self.A*self.xp.cos(phase)
+            + self.B*self.xp.sin(phase)
         )
 
     def position(self, t, K, C):
 
         angle = self.theta(t, K, C)
 
-        return self.L*np.sin(angle), -self.L*np.cos(angle)
+        return (
+            self.L * self.xp.sin(angle),
+            -self.L * self.xp.cos(angle)
+        )
+
+    def forward(self, t, K, C):
+        return self.theta(t, K, C)
+
+    # ==========================================
+    # SERIALIZATION
+    # ==========================================
+
+    @staticmethod
+    def _scalar(value):
+        if hasattr(value, "detach"):
+            return value.detach().cpu().item()
+        return float(value)
+
+    def export(self):
+        return {
+            "m": self._scalar(self.m),
+            "L": self._scalar(self.L),
+            "c": self._scalar(self.c),
+            "omega": self._scalar(self.omega),
+            "phi": self._scalar(self.phi),
+            "g": self.g,
+            "color": self.color
+        }
+
+    @classmethod
+    def load(cls, data):
+        return cls(**data)
