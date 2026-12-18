@@ -1,3 +1,5 @@
+from matplotlib.colors import to_hex
+from matplotlib.pyplot import colormaps
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -39,7 +41,7 @@ class EmbeddingOscillator(nn.Module):
         nn.init.uniform_(self.c.weight, -2, 1)
         nn.init.uniform_(self.omega.weight, -3, 3)
 
-    def get_system(self, ids):
+    def get_system(self, ids, palette=System.DEFAULT_PALETTE):
         ids = torch.as_tensor(
             ids, dtype=torch.long,
             device=self.K.device
@@ -52,11 +54,18 @@ class EmbeddingOscillator(nn.Module):
         omega = self.omega(ids).squeeze(-1)
         phi = self.phi[ids].squeeze(-1)
 
+        cmap = colormaps[palette]
+
         oscillators = [
-            Oscillator(mi, Li, ci, wi, phi=pi)
-            for mi, Li, ci, wi, pi
-            in zip(m, L, c, omega, phi)
+            Oscillator(
+                mi, Li, ci, wi,
+                phi=pi,
+                color=to_hex(cmap(i % cmap.N))
+            )
+            for i, (mi, Li, ci, wi, pi)
+            in enumerate(zip(m, L, c, omega, phi))
         ]
+
 
         return System(oscillators, K=self.K, C=self.C)
 

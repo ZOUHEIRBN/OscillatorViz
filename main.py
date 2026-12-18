@@ -28,7 +28,7 @@ if __name__ == '__main__':
         print(f"Oscillator {i}: {model.m.weight.grad[i]}")
 
     # Retrieve the system for visualization
-    system = model.get_system(ids)
+    system = model.get_system(ids, palette="tab10")
 
     simulator = Simulator(system, N=N, dt=dt)
     simulator.run()
