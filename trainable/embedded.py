@@ -4,8 +4,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from oscillator import Oscillator
-from system import System
+from oscillator import RelativeOscillator as Oscillator
+from system import RelativeSystem as System
 
 
 class EmbeddingOscillator(nn.Module):

@@ -170,3 +170,116 @@ class Oscillator:
     @classmethod
     def load(cls, data):
         return cls(**data)
+    
+
+"""Exact Delta2 decomposition with the original Oscillator interface."""
+class RelativeOscillator(Oscillator):
+    def __init__(self, m, L, c, omega, g=9.81, color="blue", phi=0.0,
+                 *, previous=None):
+        super().__init__(m, L, c, omega, g=g, color=color, phi=phi)
+        self.previous = previous
+
+    @property
+    def R(self):
+        return self.xp.sqrt(self.A**2 + self.B**2)
+
+    @property
+    def phase(self):
+        # Original forcing phase is +phi; response is R*cos(beta*t-phase).
+        return self.xp.arctan2(self.B, self.A) - self.phi
+
+    def relative_parameters(self):
+        """Calculate midpoint/deviation dynamically, retaining autograd."""
+        if self.previous is None:
+            return None
+        p = self.previous
+        result = {}
+        for name, a, b in (
+            ("r", p.r, self.r), ("q", p.q, self.q),
+            ("R", p.R, self.R), ("beta", p.beta, self.beta),
+            ("phi", p.phase, self.phase),
+        ):
+            result[name] = (a + b) / 2
+            result["delta_" + name] = b - a
+        return result
+
+    def _exp_difference(self, mean, deviation, t):
+        # Exact scaled form of 2*exp(mean*t)*sinh(deviation*t/2).
+        # Avoid overflow from sinh when the final answer is representable.
+        half = deviation * t / 2
+        one = self.xp.ones_like(self.xp.real(half))
+        sign = self.xp.where(self.xp.real(half) >= 0, one, -one)
+        return (-sign * self.xp.exp(mean * t + sign * half)
+                * self.xp.expm1(-2 * sign * half))
+
+    def _absolute_r(self, t, K):
+        if self.alpha == 2:
+            return K * self.xp.exp(-self.alpha * t / 2)
+        return K * self.xp.exp(self.r * t)
+
+    def _absolute_q(self, t, C):
+        if self.alpha == 2:
+            return C * t * self.xp.exp(-self.alpha * t / 2)
+        return C * self.xp.exp(self.q * t)
+
+    # ==========================================
+    # FOUR COMPONENTS OF DELTA
+    # ==========================================
+    def transient_r(self, t, K):
+        t = self._time(t)
+        p = self.previous
+        if p is None:
+            return self.xp.real(self._absolute_r(t, K))
+        if self.alpha == 2 or p.alpha == 2:
+            return self.xp.real(self._absolute_r(t, K) - p._absolute_r(t, K))
+        mean, dev = (self.r + p.r) / 2, self.r - p.r
+        return self.xp.real(K * self._exp_difference(mean, dev, t))
+
+    def transient_q(self, t, C):
+        t = self._time(t)
+        p = self.previous
+        if p is None:
+            return self.xp.real(self._absolute_q(t, C))
+        if self.alpha == 2 or p.alpha == 2:
+            return self.xp.real(self._absolute_q(t, C) - p._absolute_q(t, C))
+        mean, dev = (self.q + p.q) / 2, self.q - p.q
+        return self.xp.real(C * self._exp_difference(mean, dev, t))
+
+    def frequency_phase(self, t):
+        t = self._time(t)
+        p = self.previous
+        if p is None:
+            return self.xp.zeros_like(t)
+        R = (self.R + p.R) / 2
+        u = (self.beta + p.beta) * t / 2 - (self.phase + p.phase) / 2
+        v = ((self.beta - p.beta) * t - (self.phase - p.phase)) / 2
+        return -2 * R * self.xp.sin(u) * self.xp.sin(v)
+
+    def amplitude(self, t):
+        t = self._time(t)
+        p = self.previous
+        if p is None:
+            # Delta_1 is Theta_1: its steady component belongs to the anchor.
+            return self.R * self.xp.cos(self.beta * t - self.phase)
+        u = (self.beta + p.beta) * t / 2 - (self.phase + p.phase) / 2
+        v = ((self.beta - p.beta) * t - (self.phase - p.phase)) / 2
+        return (self.R - p.R) * self.xp.cos(u) * self.xp.cos(v)
+
+    def delta(self, t, K, C):
+        return (self.transient_r(t, K) + self.transient_q(t, C)
+                + self.frequency_phase(t) + self.amplitude(t))
+
+    def theta(self, t, K, C):
+        """Absolute orientation is the cumulative sum of relative angles."""
+        chain = []
+        current = self
+        while current is not None:
+            chain.append(current)
+            current = current.previous
+        angle = chain[-1].delta(t, K, C)
+        for oscillator in reversed(chain[:-1]):
+            angle = angle + oscillator.delta(t, K, C)
+        return angle
+
+    # position() and forward() inherit the original interface and call theta().
+    # export()/load() inherit the original schema. RelativeSystem restores links.
