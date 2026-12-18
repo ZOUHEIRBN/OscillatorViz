@@ -10,10 +10,14 @@ class TrainableSystem(System, nn.Module):
     xp = torch
     oscillator_class = TrainableOscillator
 
-    def __init__(self, *args, **kwargs):
-
+    def __init__(self, *args, coordinates="cartesian", **kwargs):
         nn.Module.__init__(self)
         System.__init__(self, *args, **kwargs)
+
+        if coordinates not in ("cartesian", "polar", "spherical"):
+            raise ValueError("Invalid coordinate system.")
+
+        self.coordinates = coordinates
 
     def _make_oscillators(self, oscillators):
 
@@ -49,3 +53,19 @@ class TrainableSystem(System, nn.Module):
             )
 
         self.oscillators.append(oscillator)
+
+    def forward(self, t):
+        x, y = self.position(t)
+
+        if self.coordinates == "cartesian":
+            return x, y
+
+        rho = torch.hypot(x, y)
+        theta = torch.atan2(x, -y)
+
+        if self.coordinates == "polar":
+            return rho, theta
+
+        if self.coordinates == "spherical":
+            inclination = torch.full_like(rho, torch.pi / 2)
+            return rho, theta, inclination
