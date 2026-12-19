@@ -10,19 +10,20 @@ from system import RelativeSystem as System
 
 
 class EmbeddingOscillator(nn.Module):
+    DELTA_MAX = 0.1
 
     INITIALIZATION = {
         "L":          (0.0, 1.0),
         "r":          (-0.15, -0.05),
-        "delta_r":    (-0.04, 0.04),
+        "delta_r":    (0.0, DELTA_MAX),
         "q":          (-0.6, -0.4),
-        "delta_q":    (-0.2, 0.2),
+        "delta_q":    (0.0, DELTA_MAX),
         "R":          (0.5, 2.0),
-        "delta_R":    (-1.0, 1.0),
+        "delta_R":    (0.0, DELTA_MAX),
         "beta":       (-1.0, 1.0),
-        "delta_beta": (-0.5, 0.5),
+        "delta_beta": (0.0, DELTA_MAX),
         "phi":        (-torch.pi, torch.pi),
-        "delta_phi":  (-torch.pi / 2, torch.pi / 2)
+        "delta_phi":  (0.0, DELTA_MAX)
     }
 
     def __init__(self, vocab_size=8000):
@@ -83,6 +84,14 @@ class EmbeddingOscillator(nn.Module):
             name: getattr(self, name)(ids).squeeze(-1)
             for name in Oscillator.PARAMETERS
         }
+
+        for name in ("r", "q", "R", "beta", "phi"):
+            delta = f"delta_{name}"
+
+            parameters[delta] = (
+                self.DELTA_MAX
+                * torch.abs(parameters[delta])
+            )
 
         # Ensure positive rod lengths
         parameters["L"] = F.softplus(parameters["L"])

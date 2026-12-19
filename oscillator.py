@@ -275,6 +275,12 @@ class RelativeOscillator:
     # FOUR INDEPENDENT COMPONENTS
     # ==========================================
 
+    def deviation(self, name):
+        return (
+            abs(getattr(self, name))
+            * getattr(self, f"delta_{name}")
+        )
+
     def _exp_difference(self, mean, deviation, t):
 
         half = deviation * t / 2
@@ -296,39 +302,48 @@ class RelativeOscillator:
         t = self._time(t)
 
         return K * self._exp_difference(
-            self.r, self.delta_r, t
+            self.r, self.deviation("r"), t
         )
+
 
     def transient_q(self, t, C):
 
         t = self._time(t)
 
         return C * self._exp_difference(
-            self.q, self.delta_q, t
+            self.q, self.deviation("q"), t
         )
+
 
     def frequency_phase(self, t):
 
         t = self._time(t)
 
-        return (
-            -2 * self.R
-            * self.xp.sin(self.beta * t - self.phi)
-            * self.xp.sin(
-                (self.delta_beta * t - self.delta_phi) / 2
-            )
-        )
+        u = self.beta * t - self.phi
+
+        v = (
+            self.deviation("beta") * t
+            - self.deviation("phi")
+        ) / 2
+
+        return -2 * self.R * self.xp.sin(u) * self.xp.sin(v)
+
 
     def amplitude(self, t):
 
         t = self._time(t)
 
+        u = self.beta * t - self.phi
+
+        v = (
+            self.deviation("beta") * t
+            - self.deviation("phi")
+        ) / 2
+
         return (
-            self.delta_R
-            * self.xp.cos(self.beta * t - self.phi)
-            * self.xp.cos(
-                (self.delta_beta * t - self.delta_phi) / 2
-            )
+            self.deviation("R")
+            * self.xp.cos(u)
+            * self.xp.cos(v)
         )
 
     # ==========================================
