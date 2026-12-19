@@ -1,3 +1,4 @@
+from collections import defaultdict
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
@@ -41,6 +42,7 @@ class Simulator:
         self.plot_deltas()
         self.plot_theta_fft()
         self.plot_rho_fft()
+        self.plot_training()
 
     @staticmethod
     def _numpy(value):
@@ -111,6 +113,33 @@ class Simulator:
             figsize=self.FIGSIZE, layout='constrained',
             gridspec_kw={'height_ratios': [1, 1, .75, .75, 2]},
         )
+
+    @torch.no_grad()
+    def refresh_system(self, system):
+
+        self.system = system
+
+        self.prepare_data()
+
+        # Clear all panels except training progress
+        for key, ax in self.axes.items():
+
+            if key != "A":
+                ax.clear()
+
+        self.plot_system()
+        self.plot_config()
+        self.plot_x()
+        self.plot_y()
+        self.plot_theta()
+        self.plot_rho()
+        self.plot_deltas()
+        self.plot_theta_fft()
+        self.plot_rho_fft()
+
+        self.update(self.N - 1)
+
+        self.fig.canvas.draw_idle()
 
     def plot_system(self):
         ax = self.axes['S']
@@ -360,6 +389,66 @@ class Simulator:
             )
 
         return tuple(self.rho_fft_bars)
+    
+
+    def plot_training(self):
+        ax = self.axes["A"]
+        self.training_history = defaultdict(dict)
+
+        ax.set_axis_on()
+
+        ax.set(
+            title="Training progress",
+            xlabel="Epoch",
+            ylabel="Loss"
+        )
+
+        ax.grid(alpha=self.GRID_ALPHA)
+
+        self.training_history = {
+            "train": {},
+            "val": {}
+        }
+
+        self.train_loss_line, = ax.plot(
+            [], [],
+            color="royalblue",
+            marker="o",
+            label="Training loss"
+        )
+
+        self.val_loss_line, = ax.plot(
+            [], [],
+            color="darkorange",
+            marker="o",
+            label="Validation loss"
+        )
+
+        ax.legend()
+
+    def update_training(self, history):
+        ax = self.axes["A"]
+
+        for mode, line in [
+            ("train", self.train_loss_line),
+            ("val", self.val_loss_line)
+        ]:
+
+            records = [
+                h for h in history
+                if h["mode"] == mode
+            ]
+
+            line.set_data(
+                [h["epoch"] for h in records],
+                [h["loss"] for h in records]
+            )
+
+        ax.relim()
+        ax.autoscale_view()
+
+        self.fig.canvas.draw_idle()
+        self.fig.canvas.flush_events()
 
     def update(self, i):
         return (*self.update_system(i), *self.update_trajectory(i),
