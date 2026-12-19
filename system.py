@@ -7,7 +7,7 @@ class System:
 
     xp = np
     oscillator_class = Oscillator
-    DEFAULT_PALETTE = "tab20"
+    DEFAULT_PALETTE = "tab10"
 
     def __init__(self, oscillators=(), K=0.5, C=0.0, g=9.81):
 

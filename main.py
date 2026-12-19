@@ -16,12 +16,12 @@ if __name__ == "__main__":
     )
 
     train_data = SyntheticDataset(
-        n_pairs=5000,
+        n_pairs=500,
         seed=42
     )
 
     val_data = SyntheticDataset(
-        n_pairs=1000,
+        n_pairs=100,
         seed=43
     )
 
@@ -49,5 +49,5 @@ if __name__ == "__main__":
     history = trainer.fit(
         train_loader,
         val_loader,
-        epochs=1
+        epochs=10
     )
