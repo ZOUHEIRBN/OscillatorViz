@@ -5,12 +5,13 @@ class Oscillator:
 
     xp = np
     EPSILON = 1e-8
+    g = 9.81
 
-    def __init__(self, m, L, c, omega, g=9.81,
+    def __init__(self, m, L, c, omega,
                 color="blue", phi=0.0):
 
-        if min(m, L, c, g) <= 0:
-            raise ValueError("m, L, c and g must be positive.")
+        if min(m, L, c) <= 0:
+            raise ValueError("m, L and c must be positive.")
 
         values = (m, L, c, omega, phi)
 
@@ -40,7 +41,6 @@ class Oscillator:
 
         self._set_fixed("phi", phi)
 
-        self.g = g
         self.color = color
 
     # ==========================================
@@ -163,7 +163,6 @@ class Oscillator:
             "c": self._scalar(self.c),
             "omega": self._scalar(self.omega),
             "phi": self._scalar(self.phi),
-            "g": self.g,
             "color": self.color
         }
 
@@ -235,6 +234,18 @@ class RelativeOscillator:
     @property
     def m(self):
         return 1
+
+    @property
+    def Omega(self):
+        return self.xp.sqrt(self.system.g / self.L)
+
+    @property
+    def omega(self):
+        return self.beta * self.Omega
+
+    @property
+    def delta_omega(self):
+        return self.delta_beta * self.Omega
 
     # ==========================================
     # PARAMETER INITIALIZATION

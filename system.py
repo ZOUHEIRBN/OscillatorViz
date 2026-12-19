@@ -9,7 +9,7 @@ class System:
     oscillator_class = Oscillator
     DEFAULT_PALETTE = "tab20"
 
-    def __init__(self, oscillators=(), K=0.5, C=0.0):
+    def __init__(self, oscillators=(), K=0.5, C=0.0, g=9.81):
 
         self.oscillators = self._make_oscillators(oscillators)
 
@@ -34,6 +34,7 @@ class System:
 
         self._set_parameter("K", K)
         self._set_parameter("C", C)
+        self.g = g
 
     # ==========================================
     # INITIALIZATION
@@ -148,6 +149,7 @@ class System:
         return {
             "K": Oscillator._scalar(self.K),
             "C": Oscillator._scalar(self.C),
+            "g": self.g,
             "oscillators": [o.export() for o in self]
         }
 
@@ -160,13 +162,33 @@ class System:
                 for o in data["oscillators"]
             ],
             K=data["K"],
-            C=data["C"]
+            C=data["C"],
+            g=data.get("g", 9.81)
         )
 
 
 class RelativeSystem(System):
 
     oscillator_class = RelativeOscillator
+    
+    def _make_oscillators(self, oscillators):
+
+        result = []
+
+        for o in oscillators:
+            o = copy(o)
+            o.system = self
+            result.append(o)
+
+        return result
+
+
+    def append(self, oscillator):
+
+        oscillator = copy(oscillator)
+        oscillator.system = self
+
+        self.oscillators.append(oscillator)
 
     # ==========================================
     # RELATIVE ORIENTATIONS
