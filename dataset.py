@@ -3,6 +3,10 @@ import torch
 from torch.utils.data import Dataset as TorchDataset
 from torch.utils.data import DataLoader
 
+from datasets import load_dataset
+
+import io
+import sentencepiece as spm
 
 class Dataset(TorchDataset):
 
@@ -86,3 +90,124 @@ class SyntheticDataset(Dataset):
             vocab_size=vocab_size,
             num_classes=2
         )
+
+class TextDataset(Dataset):
+
+    def __init__(
+        self,
+        texts,
+        labels,
+        vocab_size=8000,
+        num_classes=2,
+        tokenizer=None,
+        model_type="unigram"
+    ):
+
+        texts = list(texts)
+
+        self.tokenizer = (
+            tokenizer if tokenizer is not None
+            else self.train_tokenizer(
+                texts,
+                vocab_size,
+                model_type
+            )
+        )
+
+        sequences = [
+            self.tokenizer.encode(text, out_type=int)
+            for text in texts
+        ]
+
+        if any(len(seq) == 0 for seq in sequences):
+            raise ValueError("Empty token sequence detected.")
+
+        super().__init__(
+            sequences=sequences,
+            labels=labels,
+            vocab_size=self.tokenizer.get_piece_size(),
+            num_classes=num_classes
+        )
+
+    # ==========================================
+    # TOKENIZATION
+    # ==========================================
+
+    @staticmethod
+    def train_tokenizer(texts, vocab_size, model_type):
+
+        buffer = io.BytesIO()
+
+        spm.SentencePieceTrainer.train(
+            sentence_iterator=iter(texts),
+            model_writer=buffer,
+            vocab_size=vocab_size,
+            model_type=model_type,
+            character_coverage=1.0,
+            hard_vocab_limit=False,
+            bos_id=-1,
+            eos_id=-1,
+            pad_id=-1
+        )
+
+        return spm.SentencePieceProcessor(
+            model_proto=buffer.getvalue()
+        )
+
+    def encode(self, text):
+        return self.tokenizer.encode(text, out_type=int)
+
+    def decode(self, ids):
+        return self.tokenizer.decode(list(ids))
+
+    @classmethod
+    def load_hf_dataset(
+        cls,
+        dataset_id="stanfordnlp/sst2",
+        vocab_size=8000,
+        train_size=2000,
+        seed=42
+    ):
+
+        print(f"Loading {dataset_id}...", flush=True)
+
+        dataset = load_dataset(dataset_id)
+
+        print("Dataset loaded successfully.", flush=True)
+
+        train = dataset["train"]
+        val = dataset["validation"]
+
+        if train_size is not None:
+            train = train.shuffle(seed=seed).select(
+                range(min(train_size, len(train)))
+            )
+
+        print(f"Training examples: {len(train)}", flush=True)
+        print(f"Validation examples: {len(val)}", flush=True)
+
+        print("Training tokenizer and encoding training data...",
+            flush=True)
+
+        train_dataset = cls(
+            texts=train["sentence"],
+            labels=train["label"],
+            vocab_size=vocab_size,
+            num_classes=train.features["label"].num_classes
+        )
+
+        print(f"Vocabulary size: {train_dataset.vocab_size}",
+            flush=True)
+
+        print("Encoding validation data...", flush=True)
+
+        val_dataset = cls(
+            texts=val["sentence"],
+            labels=val["label"],
+            tokenizer=train_dataset.tokenizer,
+            num_classes=train_dataset.num_classes
+        )
+
+        print("Datasets ready.", flush=True)
+
+        return train_dataset, val_dataset

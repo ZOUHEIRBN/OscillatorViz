@@ -6,31 +6,28 @@ import torch
 
 from trainable.classifier import OscillatorClassifier
 from trainer import Trainer
-from dataset import SyntheticDataset
+from dataset import TextDataset
 
 
 if __name__ == "__main__":
-
+    print("Starting program...", flush=True)
     device = torch.device(
         "cuda" if torch.cuda.is_available() else "cpu"
     )
 
-    train_data = SyntheticDataset(
-        n_pairs=500,
-        seed=42
+    DATASET_ID = "stanfordnlp/sst2"
+
+    train_dataset, val_dataset = TextDataset.load_hf_dataset(
+        dataset_id=DATASET_ID,
+        train_size=2000
     )
 
-    val_data = SyntheticDataset(
-        n_pairs=100,
-        seed=43
-    )
-
-    train_loader = train_data.get_loader(shuffle=True)
-    val_loader = val_data.get_loader()
+    train_loader = train_dataset.get_loader(shuffle=True)
+    val_loader = val_dataset.get_loader()
 
     model = OscillatorClassifier(
-        vocab_size=8000,
-        num_classes=2,
+        vocab_size=train_dataset.vocab_size,
+        num_classes=train_dataset.num_classes,
         T=20.0
     ).to(device)
 
