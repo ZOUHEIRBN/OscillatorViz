@@ -13,7 +13,7 @@ class System:
 
         self.oscillators = self._make_oscillators(oscillators)
 
-        values = [K, C] + [o.m for o in self.oscillators]
+        values = [K, C] + [o.L for o in self.oscillators]
 
         reference = next(
             (v for v in values if torch.is_tensor(v)),

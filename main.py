@@ -25,7 +25,7 @@ if __name__ == '__main__':
 
     # Inspect gradients
     for i in [12, 45, 78, 999]:
-        print(f"Oscillator {i}: {model.m.weight.grad[i]}")
+        print(f"Oscillator {i}: {model.L.weight.grad[i]}")
 
     # Retrieve the system for visualization
     system = model.get_system(ids, palette="tab10")

@@ -173,110 +173,105 @@ class Oscillator:
     
 
 """Exact Delta2 decomposition with the original Oscillator interface."""
-class RelativeOscillator(Oscillator):
+class RelativeOscillator:
+
+    xp = np
+
+    PARAMETERS = (
+        "L",
+        "r", "delta_r",
+        "q", "delta_q",
+        "R", "delta_R",
+        "beta", "delta_beta",
+        "phi", "delta_phi"
+    )
 
     def __init__(
-        self, m, L, c, omega, g=9.81,
-        color="blue", phi=0.0,
-        c_ref=1.0, omega_ref=1.0, phi_ref=0.0
+        self,
+        L,
+        r, delta_r,
+        q, delta_q,
+        R, delta_R,
+        beta, delta_beta,
+        phi, delta_phi,
+        color="blue"
     ):
 
-        super().__init__(
-            m, L, c, omega,
-            g=g, color=color, phi=phi
+        values = (
+            L,
+            r, delta_r,
+            q, delta_q,
+            R, delta_R,
+            beta, delta_beta,
+            phi, delta_phi
         )
 
-        # Internal reference oscillator, independent
-        # of the position in the sequence.
-        self.reference = Oscillator(
-            self.m, self.L, c_ref, omega_ref,
-            g=g, phi=phi_ref
+        reference = next(
+            (v for v in values if torch.is_tensor(v)),
+            None
         )
 
-    # ==========================================
-    # AMPLITUDE AND PHASE
-    # ==========================================
+        if reference is not None:
 
-    @property
-    def R(self):
-        return self.xp.sqrt(self.A**2 + self.B**2)
+            self.xp = torch
 
-    @property
-    def phase(self):
-        return self.xp.arctan2(self.B, self.A) - self.phi
-
-    @property
-    def R_ref(self):
-        return self.xp.sqrt(
-            self.reference.A**2 + self.reference.B**2
-        )
-
-    @property
-    def phase_ref(self):
-        return (
-            self.xp.arctan2(
-                self.reference.B,
-                self.reference.A
+            values = tuple(
+                torch.as_tensor(
+                    v,
+                    dtype=reference.dtype,
+                    device=reference.device
+                )
+                for v in values
             )
-            - self.reference.phi
+
+        for name, value in zip(self.PARAMETERS, values):
+            self._set_parameter(name, value)
+
+        if self.L <= 0:
+            raise ValueError("L must be positive.")
+
+        self.color = color
+
+    @property
+    def m(self):
+        return 1
+
+    # ==========================================
+    # PARAMETER INITIALIZATION
+    # ==========================================
+
+    def _set_parameter(self, name, value):
+
+        setattr(
+            self,
+            name,
+            value if torch.is_tensor(value) else float(value)
         )
 
-    # ==========================================
-    # REPARAMETERIZATION
-    # ==========================================
+    def _time(self, t):
 
-    @property
-    def r_mean(self):
-        return (self.r + self.reference.r) / 2
+        if self.xp is torch:
 
-    @property
-    def delta_r(self):
-        return self.r - self.reference.r
+            return torch.as_tensor(
+                t,
+                dtype=self.L.dtype,
+                device=self.L.device
+            )
 
-    @property
-    def q_mean(self):
-        return (self.q + self.reference.q) / 2
-
-    @property
-    def delta_q(self):
-        return self.q - self.reference.q
-
-    @property
-    def R_mean(self):
-        return (self.R + self.R_ref) / 2
-
-    @property
-    def delta_R(self):
-        return self.R - self.R_ref
-
-    @property
-    def beta_mean(self):
-        return (self.beta + self.reference.beta) / 2
-
-    @property
-    def delta_beta(self):
-        return self.beta - self.reference.beta
-
-    @property
-    def phi_mean(self):
-        return (self.phase + self.phase_ref) / 2
-
-    @property
-    def delta_phi(self):
-        return self.phase - self.phase_ref
+        return np.asarray(t, dtype=float)
 
     # ==========================================
-    # FOUR DELTA COMPONENTS
+    # FOUR INDEPENDENT COMPONENTS
     # ==========================================
 
     def _exp_difference(self, mean, deviation, t):
 
         half = deviation * t / 2
 
-        one = self.xp.ones_like(self.xp.real(half))
+        one = self.xp.ones_like(half)
 
         sign = self.xp.where(
-            self.xp.real(half) >= 0, one, -one
+            half >= 0, one, -one
         )
 
         return (
@@ -289,78 +284,44 @@ class RelativeOscillator(Oscillator):
 
         t = self._time(t)
 
-        if self.alpha == 2 or self.reference.alpha == 2:
-
-            def term(o):
-                r = -o.alpha / 2 if o.alpha == 2 else o.r
-                return K * self.xp.exp(r * t)
-
-            return self.xp.real(
-                term(self) - term(self.reference)
-            )
-
-        return self.xp.real(
-            K * self._exp_difference(
-                self.r_mean, self.delta_r, t
-            )
+        return K * self._exp_difference(
+            self.r, self.delta_r, t
         )
 
     def transient_q(self, t, C):
 
         t = self._time(t)
 
-        if self.alpha == 2 or self.reference.alpha == 2:
-
-            def term(o):
-                if o.alpha == 2:
-                    return C * t * self.xp.exp(-o.alpha * t / 2)
-
-                return C * self.xp.exp(o.q * t)
-
-            return self.xp.real(
-                term(self) - term(self.reference)
-            )
-
-        return self.xp.real(
-            C * self._exp_difference(
-                self.q_mean, self.delta_q, t
-            )
+        return C * self._exp_difference(
+            self.q, self.delta_q, t
         )
 
     def frequency_phase(self, t):
 
         t = self._time(t)
 
-        u = self.beta_mean * t - self.phi_mean
-
-        v = (
-            self.delta_beta * t - self.delta_phi
-        ) / 2
-
         return (
-            -2 * self.R_mean
-            * self.xp.sin(u)
-            * self.xp.sin(v)
+            -2 * self.R
+            * self.xp.sin(self.beta * t - self.phi)
+            * self.xp.sin(
+                (self.delta_beta * t - self.delta_phi) / 2
+            )
         )
 
     def amplitude(self, t):
 
         t = self._time(t)
 
-        u = self.beta_mean * t - self.phi_mean
-
-        v = (
-            self.delta_beta * t - self.delta_phi
-        ) / 2
-
         return (
             self.delta_R
-            * self.xp.cos(u)
-            * self.xp.cos(v)
+            * self.xp.cos(self.beta * t - self.phi)
+            * self.xp.cos(
+                (self.delta_beta * t - self.delta_phi) / 2
+            )
         )
 
     # ==========================================
-    # BEHAVIOR
+    # RELATIVE ANGULAR DISPLACEMENT
     # ==========================================
 
     def delta(self, t, K, C):
@@ -374,22 +335,46 @@ class RelativeOscillator(Oscillator):
 
     def theta(self, t, K, C):
 
-        # A standalone relative oscillator has
-        # no knowledge of its absolute orientation.
+        # Standalone orientation relative to the origin.
+        return self.delta(t, K, C)
+
+    def position(self, t, K, C):
+
+        angle = self.delta(t, K, C)
+
+        return (
+            self.L * self.xp.sin(angle),
+            -self.L * self.xp.cos(angle)
+        )
+
+    def forward(self, t, K, C):
+
         return self.delta(t, K, C)
 
     # ==========================================
     # SERIALIZATION
     # ==========================================
 
+    @staticmethod
+    def _scalar(value):
+
+        if torch.is_tensor(value):
+            return value.detach().cpu().item()
+
+        return float(value)
+
     def export(self):
 
-        data = super().export()
+        data = {
+            name: self._scalar(getattr(self, name))
+            for name in self.PARAMETERS
+        }
 
-        data.update({
-            "c_ref": self._scalar(self.reference.c),
-            "omega_ref": self._scalar(self.reference.omega),
-            "phi_ref": self._scalar(self.reference.phi)
-        })
+        data["color"] = self.color
 
         return data
+
+    @classmethod
+    def load(cls, data):
+
+        return cls(**data)

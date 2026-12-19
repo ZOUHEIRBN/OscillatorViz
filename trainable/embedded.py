@@ -11,34 +11,39 @@ from system import RelativeSystem as System
 
 class EmbeddingOscillator(nn.Module):
 
+    INITIALIZATION = {
+        "L":          (0.0, 1.0),
+        "r":          (-0.15, -0.05),
+        "delta_r":    (-0.04, 0.04),
+        "q":          (-0.6, -0.4),
+        "delta_q":    (-0.2, 0.2),
+        "R":          (0.5, 2.0),
+        "delta_R":    (-1.0, 1.0),
+        "beta":       (-1.0, 1.0),
+        "delta_beta": (-0.5, 0.5),
+        "phi":        (-torch.pi, torch.pi),
+        "delta_phi":  (-torch.pi / 2, torch.pi / 2)
+    }
+
     def __init__(self, vocab_size=8000):
 
         super().__init__()
 
         self.vocab_size = vocab_size
 
-        # Original physical parameters
-        self.m = nn.Embedding(vocab_size, 1, dtype=torch.float64)
-        self.L = nn.Embedding(vocab_size, 1, dtype=torch.float64)
-        self.c = nn.Embedding(vocab_size, 1, dtype=torch.float64)
-        self.omega = nn.Embedding(vocab_size, 1, dtype=torch.float64)
+        # Eleven independently trainable embeddings
+        for name in Oscillator.PARAMETERS:
 
-        # Internal reference parameters
-        self.c_ref = nn.Embedding(vocab_size, 1, dtype=torch.float64)
-        self.omega_ref = nn.Embedding(vocab_size, 1, dtype=torch.float64)
+            setattr(
+                self,
+                name,
+                nn.Embedding(
+                    vocab_size, 1,
+                    dtype=torch.float64
+                )
+            )
 
-        # Frozen phases
-        self.register_buffer(
-            "phi",
-            torch.zeros(vocab_size, 1, dtype=torch.float64)
-        )
-
-        self.register_buffer(
-            "phi_ref",
-            torch.zeros(vocab_size, 1, dtype=torch.float64)
-        )
-
-        # Shared system parameters
+        # Global trainable coefficients
         self.K = nn.Parameter(
             torch.tensor(.1, dtype=torch.float64)
         )
@@ -55,14 +60,12 @@ class EmbeddingOscillator(nn.Module):
 
     def initialize(self):
 
-        nn.init.uniform_(self.m.weight, 0, 1)
-        nn.init.uniform_(self.L.weight, 0, 1)
+        for name, (low, high) in self.INITIALIZATION.items():
 
-        nn.init.uniform_(self.c.weight, -2, 1)
-        nn.init.uniform_(self.omega.weight, -3, 3)
-
-        nn.init.uniform_(self.c_ref.weight, -2, 1)
-        nn.init.uniform_(self.omega_ref.weight, -3, 3)
+            nn.init.uniform_(
+                getattr(self, name).weight,
+                low, high
+            )
 
     # ==========================================
     # SYSTEM GENERATION
@@ -76,17 +79,13 @@ class EmbeddingOscillator(nn.Module):
             device=self.K.device
         )
 
-        m = F.softplus(self.m(ids)).squeeze(-1)
-        L = F.softplus(self.L(ids)).squeeze(-1)
+        parameters = {
+            name: getattr(self, name)(ids).squeeze(-1)
+            for name in Oscillator.PARAMETERS
+        }
 
-        c = F.softplus(self.c(ids)).squeeze(-1)
-        omega = self.omega(ids).squeeze(-1)
-
-        c_ref = F.softplus(self.c_ref(ids)).squeeze(-1)
-        omega_ref = self.omega_ref(ids).squeeze(-1)
-
-        phi = self.phi[ids].squeeze(-1)
-        phi_ref = self.phi_ref[ids].squeeze(-1)
+        # Ensure positive rod lengths
+        parameters["L"] = F.softplus(parameters["L"])
 
         cmap = colormaps[palette]
 
@@ -94,21 +93,19 @@ class EmbeddingOscillator(nn.Module):
 
         for i, oid in enumerate(ids.tolist()):
 
-            o = Oscillator(
-                m[i],
-                L[i],
-                c[i],
-                omega[i],
-                phi=phi[i],
-                c_ref=c_ref[i],
-                omega_ref=omega_ref[i],
-                phi_ref=phi_ref[i],
+            values = {
+                name: value[i]
+                for name, value in parameters.items()
+            }
+
+            oscillator = Oscillator(
+                **values,
                 color=to_hex(cmap(i % cmap.N))
             )
 
-            o.id = oid
+            oscillator.id = oid
 
-            oscillators.append(o)
+            oscillators.append(oscillator)
 
         return System(
             oscillators,

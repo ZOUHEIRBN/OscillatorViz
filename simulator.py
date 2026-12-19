@@ -136,38 +136,85 @@ class Simulator:
         return (*self.rods, self.clock)
 
     def plot_config(self):
-        ax = self.axes['H']
+        ax = self.axes["H"]
+
+        names = self.system[0].PARAMETERS
+
         config = np.array([
-            [self._numpy(v).item() for v in (o.m, o.L, o.c, o.omega)]
-            for o in self.system
+            [
+                self._numpy(getattr(o, name)).item()
+                for o in self.system
+            ]
+            for name in names
         ], dtype=float)
-        lo = config.min(axis=0, keepdims=True)
-        span = config.max(axis=0, keepdims=True) - lo
-        normalized = np.divide(config-lo, span, out=np.full_like(config, .5), where=span!=0)
-        im = ax.imshow(normalized, cmap=self.CONFIG_CMAP, vmin=0, vmax=1,
-                       aspect='auto', interpolation='nearest')
-        ax.set_title('System config')
-        ax.set_xticks(np.arange(4), labels=['m', 'L', 'c', 'ω'])
-        ax.set_yticks(np.arange(len(self.system)), labels=[f'O{i+1}' for i in range(len(self.system))])
-        
-        ax.set_yticklabels([
-            f'O{getattr(o, "id", i+1)}'
-            for i, o in enumerate(self.system)
-        ])
-        for o, label in zip(self.system, ax.get_yticklabels()):
+
+        lo = config.min(axis=1, keepdims=True)
+        span = config.max(axis=1, keepdims=True) - lo
+
+        normalized = np.divide(
+            config - lo,
+            span,
+            out=np.full_like(config, .5),
+            where=span != 0
+        )
+
+        im = ax.imshow(
+            normalized,
+            cmap=self.CONFIG_CMAP,
+            vmin=0,
+            vmax=1,
+            aspect="auto",
+            interpolation="nearest"
+        )
+
+        ax.set_title("System config")
+
+        ax.set_yticks(
+            np.arange(len(names)),
+            labels=[
+                "L",
+                "r", "Δr",
+                "q", "Δq",
+                "R", "ΔR",
+                "β", "Δβ",
+                "φ", "Δφ"
+            ]
+        )
+
+        ax.set_xticks(
+            np.arange(len(self.system)),
+            labels=[
+                f'O{getattr(o, "id", i + 1)}'
+                for i, o in enumerate(self.system)
+            ]
+        )
+
+        for o, label in zip(self.system, ax.get_xticklabels()):
+
             label.set_color(o.color)
-            label.set_fontweight('bold')
+            label.set_fontweight("bold")
 
         for i, j in np.ndindex(config.shape):
-            r, g, b, _ = im.cmap(im.norm(normalized[i,j]))
-            lum = .299*r + .587*g + .114*b
-            ax.text(j, i, f'{config[i,j]:.2f}', ha='center', va='center',
-                    color='black' if lum > .5 else 'white', fontsize=8)
-        ax.set_xticks(np.arange(-.5, 4, 1), minor=True)
-        ax.set_yticks(np.arange(-.5, len(self.system), 1), minor=True)
-        ax.grid(which='minor', color='black', linewidth=.5)
-        ax.tick_params(which='minor', length=0)
-        ax.set_xlabel(f'K = {self._numpy(self.system.K):.2f}    C = {self._numpy(self.system.C):.2f}')
+
+            red, green, blue, _ = im.cmap(
+                im.norm(normalized[i, j])
+            )
+
+            luminance = .299*red + .587*green + .114*blue
+
+            ax.text(
+                j, i,
+                f"{config[i, j]:.2f}",
+                ha="center",
+                va="center",
+                color="black" if luminance > .5 else "white",
+                fontsize=8
+            )
+
+        ax.set_xlabel(
+            f"K = {self._numpy(self.system.K):.2f}    "
+            f"C = {self._numpy(self.system.C):.2f}"
+        )
         
 
     def plot_trajectory(self):
