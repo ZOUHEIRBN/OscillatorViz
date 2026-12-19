@@ -37,13 +37,20 @@ class Dataset(TorchDataset):
     def __getitem__(self, index):
 
         return self.sequences[index], self.labels[index]
+    
+    @staticmethod
+    def __collate__(batch):
+        sequences, labels = zip(*batch)
+
+        return list(sequences), torch.stack(labels)
 
     def get_loader(self, batch_size=None, shuffle=False):
 
         return DataLoader(
             self,
             batch_size=batch_size,
-            shuffle=shuffle
+            shuffle=shuffle,
+            collate_fn=self.__collate__
         )
 
 

@@ -1,3 +1,4 @@
+from datetime import datetime
 import matplotlib
 
 matplotlib.use("Agg")
@@ -19,11 +20,11 @@ if __name__ == "__main__":
 
     train_dataset, val_dataset = TextDataset.load_hf_dataset(
         dataset_id=DATASET_ID,
-        train_size=2000
+        train_size=10000
     )
 
-    train_loader = train_dataset.get_loader(shuffle=True)
-    val_loader = val_dataset.get_loader()
+    train_loader = train_dataset.get_loader(shuffle=True, batch_size=32)
+    val_loader = val_dataset.get_loader(batch_size=12)
 
     model = OscillatorClassifier(
         vocab_size=train_dataset.vocab_size,
@@ -38,7 +39,7 @@ if __name__ == "__main__":
         metric_interval=100,
         probe_ids=(12, 45, 78, 12),
         vis_n=500,
-        output_dir="snapshots"
+        output_dir="snapshots/{}".format(datetime.now().strftime("%Y%M%d_%H%I"))
     )
 
     print(f"Training on {device}")

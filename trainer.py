@@ -114,13 +114,13 @@ class Trainer:
 
                 for ids, label in pbar:
 
-                    ids = ids.to(self.device)
-                    label = label.to(self.device).reshape(1)
+                    ids = [seq.to(self.device) for seq in ids]
+                    label = label.to(self.device).reshape(-1)
 
-                    if training:
-                        self.optimizer.zero_grad()
-
-                    logits = self.model(ids)
+                    logits = torch.cat([
+                        self.model(seq.to(self.device))
+                        for seq in ids
+                    ], dim=0)
 
                     loss = self.criterion(logits, label)
 
@@ -141,8 +141,8 @@ class Trainer:
 
                         self.optimizer.step()
 
-                    total_loss += loss.item()
-                    count += 1
+                    total_loss += loss.item() * label.numel()
+                    count += label.numel()
 
                     preds = logits.detach().argmax(dim=1)
                     probs = logits.detach().softmax(dim=1)
