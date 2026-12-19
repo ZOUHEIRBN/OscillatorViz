@@ -1,8 +1,17 @@
+import time
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+from simulator import Simulator
+from matplotlib import pyplot as plt
 from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
 import torch
 from torch import nn
 import tqdm
 
+from simulator import Simulator
 from trainable.embedded import EmbeddingOscillator
 from dataset import train_loader, val_loader
 
@@ -67,7 +76,6 @@ def predict(ids):
 # ==========================================
 
 def run_epoch(loader, training=True):
-
     model.train(training)
     classifier.train(training)
 
@@ -140,8 +148,6 @@ def run_epoch(loader, training=True):
                 }
 
                 pbar.set_postfix({k: f"{v:.2f}" for k, v in metrics.items()})
-
-
                 
     return metrics
 
@@ -157,12 +163,29 @@ if __name__ == "__main__":
 
     for epoch in range(EPOCHS):
 
+        probe_ids = torch.tensor([12, 45, 78, 12])
+
+        VIS_N = 500
+
+        with torch.no_grad():
+            system = model.get_system(probe_ids)
+
+        simulator = Simulator(
+            system,
+            N=VIS_N,
+            dt=T / (VIS_N - 1)
+        )
+
+        simulator.update(VIS_N - 1)
+
+        plt.show(block=False)
+
         train_scores  = run_epoch(
-            train_loader, training=True
+            train_loader, training=True,
         )
 
         val_scores = run_epoch(
-            val_loader, training=False
+            val_loader, training=False,
         )
 
         history.append({"epoch": epoch + 1, "mode": "train", **train_scores})
