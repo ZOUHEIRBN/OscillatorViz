@@ -218,13 +218,20 @@ class Simulator:
         
 
     def plot_trajectory(self):
-        ax = self.axes['A']
-        ax.set(title='Endpoint trajectory', xlabel='X (m)', ylabel='Y (m)',
-               xlim=(-self.limit, self.limit), ylim=(-self.limit, self.limit), aspect='auto')
-        ax.grid(alpha=self.GRID_ALPHA)
-        self.path, = ax.plot([], [], color=self.system[-1].color, lw=self.TRACE_WIDTH)
-        self.endpoint, = ax.plot([], [], 'o', color=self.COLOR_DOT)
+        ax = self.axes['S']
+        ax.set(xlim=(-self.limit, self.limit), ylim=(-self.limit, self.limit),
+               aspect='equal', title='System of oscillators')
 
+        self.path, = ax.plot(
+            [], [],
+            color="lightgray",
+            lw=self.TRACE_WIDTH,
+            zorder=1
+        )
+
+        self.endpoint, = ax.plot([], [], 'x', color=self.system[-1].color)
+        ax.grid(alpha=self.GRID_ALPHA)
+        
     def update_trajectory(self, i):
         self.path.set_data(self.x[:i+1], self.y[:i+1])
         self.endpoint.set_data([self.x[i]], [self.y[i]])
