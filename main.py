@@ -39,7 +39,7 @@ if __name__ == "__main__":
         metric_interval=100,
         probe_ids=(12, 45, 78, 12),
         vis_n=500,
-        output_dir="snapshots/{}".format(datetime.now().strftime("%Y%M%d_%H%I"))
+        output_dir="snapshots/{}".format(datetime.now().strftime("%Y%m%d_%H%M"))
     )
 
     print(f"Training on {device}")
