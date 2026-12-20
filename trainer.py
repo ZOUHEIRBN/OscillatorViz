@@ -182,11 +182,17 @@ class Trainer:
         system = self.model.oscillator.get_system(
             self.probe_ids
         )
+        
+        t = self.model.t
+        if torch.is_tensor(t):
+            T = t.item() if t.numel() == 1 else t.max().item()
+        else:
+            T = float(t)
 
         simulator = Simulator(
             system,
             N=self.vis_n,
-            dt=self.model.t.item() / (self.vis_n - 1)
+            dt=T / (self.vis_n - 1)
         )
 
         simulator.update(self.vis_n - 1)
