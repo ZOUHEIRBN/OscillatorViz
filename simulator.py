@@ -86,7 +86,8 @@ class Simulator:
 
         self.x, self.y = self.positions[-1]
 
-        self.theta = np.arctan2(self.x, -self.y)
+        self.theta = self.system.theta(self.t)
+        
         self.rho = np.hypot(self.x, self.y)
 
         self.angles = self._numpy(

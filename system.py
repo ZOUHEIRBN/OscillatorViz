@@ -121,11 +121,28 @@ class System:
     def position(self, t):
         return self.positions(t)[-1]
 
-    def theta(self, t):
-
+    def theta(self, t, unwrap=True):
         x, y = self.position(t)
 
-        return self.xp.arctan2(x, -y)
+        theta = self.xp.arctan2(x, -y)
+
+        if not unwrap or theta.ndim == 0:
+            return theta
+
+        if self.xp is np:
+            return np.unwrap(theta, axis=-1)
+
+        diff = torch.diff(theta, dim=-1)
+
+        diff = torch.atan2(
+            torch.sin(diff),
+            torch.cos(diff)
+        )
+
+        return torch.cat([
+            theta[..., :1],
+            theta[..., :1] + torch.cumsum(diff, dim=-1)
+        ], dim=-1)
 
     def rho(self, t):
 
