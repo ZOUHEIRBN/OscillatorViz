@@ -26,11 +26,12 @@ class EmbeddingOscillator(nn.Module):
         "delta_phi":  (0.0, DELTA_MAX)
     }
 
-    def __init__(self, vocab_size=8000):
+    def __init__(self, vocab_size=8000, n_coeffs=32):
 
         super().__init__()
 
         self.vocab_size = vocab_size
+        self.n_coeffs=n_coeffs
 
         # Eleven independently trainable embeddings
         for name in Oscillator.PARAMETERS:
@@ -125,9 +126,24 @@ class EmbeddingOscillator(nn.Module):
     # ==========================================
     # FORWARD PASS
     # ==========================================
-
+    
     def forward(self, ids, t):
 
         system = self.get_system(ids)
 
-        return system.theta(t)
+        theta = system.theta(t, unwrap=True)
+        rho = system.rho(t)
+
+        def fourier(signal):
+
+            spectrum = torch.fft.rfft(
+                signal,
+                norm="forward"
+            )
+
+            return 2 * spectrum.abs()[1:self.n_coeffs + 1]
+
+        return torch.cat([
+            fourier(theta),
+            fourier(rho)
+        ])

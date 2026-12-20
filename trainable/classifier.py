@@ -23,7 +23,7 @@ class OscillatorClassifier(nn.Module):
         )
 
         self.classifier = nn.Linear(
-            2,
+            2 * self.oscillator.n_coeffs,
             num_classes,
             dtype=torch.float64
         )
@@ -36,11 +36,8 @@ class OscillatorClassifier(nn.Module):
     def encode(self, ids):
 
         theta = self.oscillator(ids, self.t)
+        return theta
 
-        return torch.stack([
-            torch.sin(theta),
-            torch.cos(theta)
-        ]).reshape(1, 2)
 
     def forward(self, ids):
 

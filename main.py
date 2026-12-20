@@ -29,7 +29,7 @@ if __name__ == "__main__":
     model = OscillatorClassifier(
         vocab_size=train_dataset.vocab_size,
         num_classes=train_dataset.num_classes,
-        T=20.0
+        T=torch.linspace(0, 20, 128, dtype=torch.float64)
     ).to(device)
 
     trainer = Trainer(

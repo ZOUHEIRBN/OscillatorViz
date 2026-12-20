@@ -117,10 +117,12 @@ class Trainer:
                     ids = [seq.to(self.device) for seq in ids]
                     label = label.to(self.device).reshape(-1)
 
-                    logits = torch.cat([
+                    out = [
                         self.model(seq.to(self.device))
                         for seq in ids
-                    ], dim=0)
+                    ]
+
+                    logits = torch.stack(out, dim=0)
 
                     loss = self.criterion(logits, label)
 
