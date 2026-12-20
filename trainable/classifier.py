@@ -23,7 +23,7 @@ class OscillatorClassifier(nn.Module):
         )
 
         self.classifier = nn.Linear(
-            2 * self.oscillator.n_coeffs,
+            4 * self.oscillator.n_coeffs,
             num_classes,
             dtype=torch.float64
         )

@@ -140,9 +140,10 @@ class EmbeddingOscillator(nn.Module):
                 signal,
                 norm="forward"
             )
+            spectrum = 2 * spectrum[1:self.n_coeffs + 1]
 
-            return 2 * spectrum.abs()[1:self.n_coeffs + 1]
-
+            return torch.view_as_real(spectrum).flatten()
+        
         return torch.cat([
             fourier(theta),
             fourier(rho)
